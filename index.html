@@ -96,7 +96,7 @@
 <section class="section" id="tournaments"><div class="section-head"><h2>🏆 <span data-en="Tournaments" data-bn="টুর্নামেন্ট">Tournaments</span></h2><div class="filters"><button class="chip active" data-tour="Free">Free</button><button class="chip" data-tour="Paid">Paid</button><button class="chip" id="hostingPaymentLink" type="button">Host / Demo Payment</button></div></div><p class="sub">Free tournaments: sign in and select Join Now to register. Organizer-hosted tournaments are invitation-only. Hosting transactions are simulated Demo Points only — DEMO / NOT REAL PAYMENT.</p><div class="tournaments" id="tourCards">
 <div class="tourney" data-type="Free"><div class="tour-icon">🔥</div><div class="tour-info"><h3>Free Fire Solo Cup</h3><p>👥 Solo · 🌍 Global</p><p>Prize pool: <b style="color:var(--green)">Free entry</b></p><div class="tour-foot"><span class="sub">Starts soon</span><button class="btn primary smallbtn join">Join Now</button></div></div></div>
 <div class="tourney" data-type="Free"><div class="tour-icon">🎯</div><div class="tour-info"><h3>PUBG Mobile Weekly</h3><p>👥 Squad · 🇮🇳 India</p><p>Prize pool: <b style="color:var(--green)">Free entry</b></p><div class="tour-foot"><span class="sub">Registration open</span><button class="btn primary smallbtn join">Join Now</button></div></div></div>
-<div class="tourney" data-type="Paid" style="display:none"><div class="tour-icon">⚡</div><div class="tour-info"><h3>Pro Squad Championship</h3><p>👥 Squad · 🌍 Global</p><p>Entry: <b style="color:#ffd166">$2 demo</b></p><div class="tour-foot"><span class="sub">Demo listing</span><button class="btn smallbtn" disabled>Coming soon</button></div></div></div>
+<div class="tourney" data-type="Paid" style="display:none"><div class="tour-icon">⚡</div><div class="tour-info"><h3>Pro Squad Championship</h3><p>👥 Squad · 🌍 Global</p><p>Entry: <b style="color:#ffd166">$2 demo</b></p><div class="tour-foot"><span class="sub">Demo listing</span><span class="sub">Demo listing · not open</span></div></div></div>
 <div class="tourney" data-type="Paid" style="display:none"><div class="tour-icon">🪖</div><div class="tour-info"><h3>BGMI Champions Cup</h3><p>👥 Squad · 🇮🇳 India</p><p>Entry: <b style="color:#ffd166">$1 demo</b></p><div class="tour-foot"><span class="sub">Demo listing</span><button class="btn smallbtn" disabled>Coming soon</button></div></div></div>
 </div>
 <div id="organizerTournamentPanel" style="display:none;margin-top:16px;padding:14px;border:1px solid #315b83;border-radius:12px;background:#0b1020">
@@ -380,7 +380,6 @@ document.getElementById('modalForm').onsubmit=async (e) => {
 };
 document.querySelectorAll('[data-filter]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[data-filter]').forEach(x=>x.classList.remove('active'));b.classList.add('active');document.querySelectorAll('.stream-card').forEach(c=>c.style.display=b.dataset.filter==='All'||c.dataset.game===b.dataset.filter?'':'none')});
 document.querySelectorAll('[data-tour]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[data-tour]').forEach(x=>x.classList.remove('active'));b.classList.add('active');document.querySelectorAll('.tourney').forEach(c=>c.style.display=c.dataset.type===b.dataset.tour?'flex':'none')});
-document.querySelectorAll('.like').forEach(b=>b.onclick=()=>toast('These are sample streams. Likes become available when real streams are published.'));
 async function refreshAdminTournamentPanel(){
  const panel=document.getElementById('adminTournamentPanel');if(!panel)return;
  const isAdmin=currentUser?.app_metadata?.role==='admin';panel.style.display=isAdmin?'block':'none';
@@ -553,7 +552,6 @@ async function registerForTournament(t,button){
   button.textContent='Registered';toast('Registration saved.');
  }catch(err){toast(err.message||'Registration failed.');button.disabled=false;}
 }
-document.querySelectorAll('.join').forEach(b=>b.onclick=()=>toast('Tournament list is refreshing. Please select the tournament again.'));
 loadTournamentCards();
 supabaseClient.channel('tournament-updates').on('postgres_changes',{event:'*',schema:'public',table:'tournaments'},()=>loadTournamentCards()).subscribe();
 async function loadChat(){
