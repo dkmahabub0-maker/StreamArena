@@ -75,6 +75,20 @@
 #families .family-message{margin:5px 0;padding:6px 8px;border-radius:7px;background:#121a2c;overflow-wrap:anywhere}
 @media(max-width:600px){#families .family-card-head{align-items:flex-start;flex-direction:column}#families .family-create>*{width:100%}}
 #community{scroll-margin-top:90px}
+
+/* Compact live broadcast controls, optimized for touch screens. */
+.live-control-panel{display:grid;gap:10px;margin-top:12px;padding:12px;border:1px solid #252f4d;border-radius:14px;background:linear-gradient(145deg,#10182b,#0a1020)}
+.live-control-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.live-control{min-width:0;min-height:68px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;padding:8px 4px;border:1px solid #303c60;border-radius:12px;background:#151d34;color:#f4f6ff;font-weight:700}
+.live-control:active{transform:scale(.97)}
+.live-control:disabled{opacity:.42;cursor:not-allowed}
+.live-control-icon{font-size:22px;line-height:1.1}
+.live-control-label{font-size:11px;white-space:nowrap}
+.live-control.is-active{border-color:#8068ff;background:#211b48;color:#cfc4ff}
+.live-control.is-muted{border-color:#8b4252;background:#351923;color:#ffb6c1}
+.live-end-btn{width:100%;min-height:46px;border:1px solid #ff536a;border-radius:11px;background:linear-gradient(100deg,#a91f3d,#e63750);color:white;font-weight:850;letter-spacing:.2px}
+.live-control-hint{margin:0;line-height:1.4;overflow-wrap:anywhere}
+@media(max-width:480px){.live-control-panel{padding:9px;gap:8px}.live-control-row{gap:6px}.live-control{min-height:62px;border-radius:10px}.live-control-icon{font-size:20px}.live-control-label{font-size:10px}}
 </style>
 </head>
 <body>
@@ -196,13 +210,15 @@
     <button class="btn primary" id="goLiveNowBtn" type="button">Go Live Now</button>
   </div>
 </div>
-<button class="btn" id="endLiveBtn" type="button" style="display:none;margin-top:10px">End Live</button>
-<div id="liveBroadcastControls" style="display:none;gap:8px;flex-wrap:wrap;margin-top:10px">
-  <button class="btn" id="liveScreenShareBtn" type="button">Share game screen</button>
-  <button class="btn" id="liveCameraSwitchBtn" type="button">Switch camera</button>
-  <button class="btn" id="liveCameraToggleBtn" type="button">Turn camera off</button>
-  <button class="btn" id="liveMicToggleBtn" type="button">Mute microphone</button>
-  <p class="sub" id="liveControlsHint" role="status" aria-live="polite" style="flex:1 1 100%;margin:0">Camera, microphone and screen sharing are separate controls. Screen and system-audio support depends on your browser and device.</p>
+<div id="liveBroadcastControls" class="live-control-panel" style="display:none">
+  <div class="live-control-row">
+    <button class="live-control" id="liveCameraSwitchBtn" type="button" aria-label="Switch to rear camera" title="Switch camera"><span class="live-control-icon" aria-hidden="true">🔄</span><span class="live-control-label">Flip</span></button>
+    <button class="live-control" id="liveCameraToggleBtn" type="button" aria-label="Turn camera off" title="Camera"><span class="live-control-icon" aria-hidden="true">📹</span><span class="live-control-label">Camera on</span></button>
+    <button class="live-control" id="liveMicToggleBtn" type="button" aria-label="Mute microphone" title="Microphone"><span class="live-control-icon" aria-hidden="true">🎙️</span><span class="live-control-label">Mic on</span></button>
+    <button class="live-control" id="liveScreenShareBtn" type="button" aria-label="Share screen" title="Share screen"><span class="live-control-icon" aria-hidden="true">▣</span><span class="live-control-label">Share</span></button>
+  </div>
+  <button class="live-end-btn" id="endLiveBtn" type="button" style="display:none"><span aria-hidden="true">■</span> End live</button>
+  <p class="sub live-control-hint" id="liveControlsHint" role="status" aria-live="polite">Camera and microphone are ready.</p>
 </div>
 </div></div>
 <script src="https://cdn.jsdelivr.net/npm/livekit-client/dist/livekit-client.umd.min.js"></script>
@@ -686,10 +702,10 @@ function updateLiveControlLabels() {
   const camera=document.getElementById('liveCameraToggleBtn');
   const mic=document.getElementById('liveMicToggleBtn');
   const switchCamera=document.getElementById('liveCameraSwitchBtn');
-  if(share)share.textContent=liveScreenShareEnabled?'Stop screen share':'Share game screen';
-  if(camera)camera.textContent=liveCameraEnabled?'Turn camera off':'Turn camera on';
-  if(mic)mic.textContent=liveMicEnabled?'Mute microphone':'Enable microphone';
-  if(switchCamera)switchCamera.disabled=!liveCameraEnabled;
+  if(share){share.querySelector('.live-control-label').textContent=liveScreenShareEnabled?'Stop share':'Share';share.querySelector('.live-control-icon').textContent=liveScreenShareEnabled?'■':'▣';share.classList.toggle('is-active',liveScreenShareEnabled);share.setAttribute('aria-label',liveScreenShareEnabled?'Stop screen sharing':'Share screen');}
+  if(camera){camera.querySelector('.live-control-label').textContent=liveCameraEnabled?'Camera on':'Camera off';camera.querySelector('.live-control-icon').textContent=liveCameraEnabled?'📹':'🚫';camera.classList.toggle('is-muted',!liveCameraEnabled);camera.setAttribute('aria-label',liveCameraEnabled?'Turn camera off':'Turn camera on');}
+  if(mic){mic.querySelector('.live-control-label').textContent=liveMicEnabled?'Mic on':'Mic muted';mic.querySelector('.live-control-icon').textContent=liveMicEnabled?'🎙️':'🔇';mic.classList.toggle('is-muted',!liveMicEnabled);mic.setAttribute('aria-label',liveMicEnabled?'Mute microphone':'Enable microphone');}
+  if(switchCamera){switchCamera.disabled=!liveCameraEnabled;switchCamera.setAttribute('aria-label',liveCameraFacingMode==='user'?'Switch to rear camera':'Switch to front camera');}
 }
 function showLocalBroadcastVideo(source) {
   if(!activeLiveRoom)return;
