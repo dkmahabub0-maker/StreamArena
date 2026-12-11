@@ -11,7 +11,7 @@ on:
       - ".github/workflows/validate-pwa.yml"
   push:
     branches:
-      - "feat/pwa-foundation-clean-main"
+      - "main"
     paths:
       - "index.html"
       - "manifest.webmanifest"
