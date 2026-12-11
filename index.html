@@ -762,8 +762,15 @@ async function toggleLiveScreenShare() {
         :'Screen video is being sent. This browser/device did not provide shared system audio; your microphone remains a separate control.';
       document.getElementById('liveStatus').textContent='You are live · sharing your screen.';
     } else {
-      await activeLiveRoom.localParticipant.setScreenShareEnabled(false);
-      if(activeScreenCaptureStream){activeScreenCaptureStream.getTracks().forEach(track=>track.stop());activeScreenCaptureStream=null;}
+      if(activeScreenCaptureStream){
+        for(const source of [LivekitClient.Track.Source.ScreenShareAudio,LivekitClient.Track.Source.ScreenShare]){
+          const publication=activeLiveRoom.localParticipant.getTrackPublication(source);
+          if(publication?.track)await activeLiveRoom.localParticipant.unpublishTrack(publication.track,true);
+        }
+        activeScreenCaptureStream.getTracks().forEach(track=>track.stop());activeScreenCaptureStream=null;
+      } else {
+        await activeLiveRoom.localParticipant.setScreenShareEnabled(false);
+      }
       liveScreenShareEnabled=false;
       showLocalBroadcastVideo(LivekitClient.Track.Source.Camera);
       hint.textContent='Screen sharing stopped. Camera and microphone controls remain available.';
@@ -1223,6 +1230,8 @@ async function startLiveBroadcast(){
     if(screenCaptureStream){
       const screenTrack=screenCaptureStream.getVideoTracks()[0];
       const screenPublication=await room.localParticipant.publishTrack(screenTrack,{source:LivekitClient.Track.Source.ScreenShare,name:'screen-share'});
+      const screenAudioTrack=screenCaptureStream.getAudioTracks()[0];
+      if(screenAudioTrack)await room.localParticipant.publishTrack(screenAudioTrack,{source:LivekitClient.Track.Source.ScreenShareAudio,name:'screen-share-audio'});
       activeScreenCaptureStream=screenCaptureStream;
       liveScreenShareEnabled=true;
       showLocalBroadcastVideo(LivekitClient.Track.Source.ScreenShare);
