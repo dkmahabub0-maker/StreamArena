@@ -89,6 +89,10 @@
 .live-end-btn{width:100%;min-height:46px;border:1px solid #ff536a;border-radius:11px;background:linear-gradient(100deg,#a91f3d,#e63750);color:white;font-weight:850;letter-spacing:.2px}
 .live-control-hint{margin:0;line-height:1.4;overflow-wrap:anywhere}
 @media(max-width:480px){.live-control-panel{padding:9px;gap:8px}.live-control-row{gap:6px}.live-control{min-height:62px;border-radius:10px}.live-control-icon{font-size:20px}.live-control-label{font-size:10px}}
+
+.live-source-option{display:flex;align-items:flex-start;gap:10px;padding:9px;border:1px solid #303c60;border-radius:9px;background:#111a2e;cursor:pointer}
+.live-source-option input{width:18px;height:18px;flex:0 0 auto;margin:2px 0 0;accent-color:#8068ff}
+.live-source-option span{display:grid;gap:3px}.live-source-option small{font-size:12px;color:#aab4cc;line-height:1.35}
 </style>
 </head>
 <body>
@@ -200,6 +204,13 @@
 </div>
 <div id="livePreflight" style="display:none;gap:10px;margin-top:14px;padding:14px;border:1px solid #394466;border-radius:12px;background:#0b1020">
   <h3 style="margin:0">Review before going live</h3>
+  <fieldset id="liveSourceModeOptions" style="display:grid;gap:9px;margin:0;padding:12px;border:1px solid #394466;border-radius:10px">
+    <legend class="sub" style="padding:0 6px">What do you want to broadcast?</legend>
+    <label class="live-source-option"><input type="radio" name="liveSourceMode" value="camera" checked> <span><b>Camera + microphone</b><small>Stream from your front or rear camera.</small></span></label>
+    <label class="live-source-option"><input type="radio" name="liveSourceMode" value="screen"> <span><b>Screen + microphone</b><small>Share a screen, app or browser tab with your voice.</small></span></label>
+    <label class="live-source-option"><input type="radio" name="liveSourceMode" value="both"> <span><b>Camera + screen + microphone</b><small>Share your screen and keep your camera available.</small></span></label>
+    <p id="liveSourceModeHint" class="sub" role="status" style="margin:0">Your browser will ask you to approve camera and microphone access when you start.</p>
+  </fieldset>
   <img id="livePreflightImage" alt="Live thumbnail preview" style="display:none;width:100%;max-height:320px;aspect-ratio:16/9;object-fit:contain;background:#03050a;border-radius:10px">
   <div id="livePreflightNoImage" class="sub" style="display:none;padding:20px;text-align:center">No thumbnail selected. Your live stream will start without a custom thumbnail.</div>
   <h3 id="livePreflightTitle" style="margin:0"></h3>
@@ -207,7 +218,7 @@
   <p id="livePreflightTournament" class="sub" style="margin:0"></p>
   <div style="display:flex;gap:8px;flex-wrap:wrap">
     <button class="btn" id="editLiveSetupBtn" type="button">Edit thumbnail / details</button>
-    <button class="btn primary" id="goLiveNowBtn" type="button">Go Live Now</button>
+    <button class="btn primary" id="goLiveNowBtn" type="button">Start Live</button>
   </div>
 </div>
 <div id="liveBroadcastControls" class="live-control-panel" style="display:none">
@@ -681,6 +692,7 @@ let liveMicEnabled = true;
 let liveCameraEnabled = true;
 let liveScreenShareEnabled = false;
 let liveCameraFacingMode = 'user';
+let activeScreenCaptureStream = null;
 
 
 function openLivePanel(mode = 'start') {
@@ -733,6 +745,7 @@ async function toggleLiveScreenShare() {
         ...(isMobileScreenCapture?{}:{systemAudio:'include',selfBrowserSurface:'exclude',surfaceSwitching:'include'}),
         contentHint:'motion'
       });
+      activeScreenCaptureStream=null;
       const screenPublication=publication||activeLiveRoom.localParticipant.getTrackPublication(LivekitClient.Track.Source.ScreenShare);
       if(!screenPublication?.track)throw new Error('The browser did not provide a screen video track. Check its screen-capture permission and try again.');
       liveScreenShareEnabled=true;
@@ -870,6 +883,11 @@ async function showLivePreflight() {
     const tournament=document.getElementById('liveTournament');
     const tournamentLabel=tournament.selectedOptions[0]?.textContent||'No tournament link';
     document.getElementById('livePreflightTournament').textContent=tournament.value?'Tournament: '+tournamentLabel:'Not linked to a tournament';
+    const screenCaptureSupported=!!(window.isSecureContext&&navigator.mediaDevices?.getDisplayMedia);
+    document.querySelectorAll('input[name="liveSourceMode"]').forEach(option=>{option.disabled=!screenCaptureSupported&&option.value!=='camera';});
+    document.getElementById('liveSourceModeHint').textContent=screenCaptureSupported
+      ?'Screen sharing is selected before you go live. Your browser will show its own screen-sharing approval dialog after you press Start Live.'
+      :'This browser/device does not offer website screen capture. Camera streaming is available; use a supported desktop or Android Chrome browser for screen sharing.';
     document.getElementById('liveSetup').style.display='none';
     document.getElementById('livePreflight').style.display='grid';
     document.getElementById('liveStatus').textContent='Check your thumbnail and stream details. Edit them or continue to Go Live.';
@@ -881,10 +899,7 @@ document.getElementById('editLiveSetupBtn').addEventListener('click',()=>{
   document.getElementById('livePreflight').style.display='none';
   document.getElementById('liveSetup').style.display='grid';
 });
-document.getElementById('goLiveNowBtn').addEventListener('click',()=>{
-  document.getElementById('livePreflight').style.display='none';
-  startLiveBroadcast();
-});
+document.getElementById('goLiveNowBtn').addEventListener('click',startLiveBroadcast);
 async function saveLiveSettings(options={}) {
   if(!currentUser)throw new Error('Please log in first.');
   const title=document.getElementById('liveTitle').value.trim();
@@ -1135,11 +1150,24 @@ async function startLiveBroadcast(){
   const title=document.getElementById('liveTitle').value.trim();
   if(title.length<3){toast('Enter a stream title (at least 3 characters).');return;}
   const button=document.getElementById('goLiveNowBtn');button.disabled=true;
-  document.getElementById('liveStatus').textContent='Requesting browser camera and microphone access…';
+  const sourceMode=document.querySelector('input[name="liveSourceMode"]:checked')?.value||'camera';
+  let screenCaptureStream=null;
   let createdId=null;
   try {
-    const permissionIssues=await preflightBrowserMediaPermissions();
+    // Request display capture immediately from this click gesture, before any network awaits.
+    if(sourceMode==='screen'||sourceMode==='both'){
+      if(!window.isSecureContext||!navigator.mediaDevices?.getDisplayMedia)throw new Error('Screen sharing is not available in this browser or device. Use a supported browser over HTTPS.');
+      document.getElementById('liveStatus').textContent='Choose the screen, app or browser tab to share…';
+      const mobileScreenCapture=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+      screenCaptureStream=await navigator.mediaDevices.getDisplayMedia({
+        video:{frameRate:{ideal:30,max:60}},
+        audio:!mobileScreenCapture,
+        ...(mobileScreenCapture?{}:{preferCurrentTab:false})
+      });
+      if(!screenCaptureStream.getVideoTracks().length)throw new Error('The browser did not provide a screen video track.');
+    }
     document.getElementById('liveStatus').textContent='Preparing streaming connection…';
+    const permissionIssues=[];
     const freshAfter=new Date(Date.now()-120000).toISOString();
     const stale=await supabaseClient.from('streams').update({is_live:false}).eq('user_id',currentUser.id).eq('is_live',true).or('last_heartbeat_at.is.null,last_heartbeat_at.lt.'+freshAfter);
     if(stale.error)throw stale.error;
@@ -1170,13 +1198,15 @@ async function startLiveBroadcast(){
     liveMicEnabled=false;liveCameraEnabled=false;liveScreenShareEnabled=false;liveCameraFacingMode='user';
     const stage=document.getElementById('liveStage');stage.replaceChildren();
     const startupIssues=[...permissionIssues];
-    try {
-      const camera=await room.localParticipant.setCameraEnabled(true);
-      liveCameraEnabled=!!camera;
-      const cameraPublication=room.localParticipant.getTrackPublication(LivekitClient.Track.Source.Camera);
-      if(cameraPublication?.track)attachLiveTrack(cameraPublication.track,stage,true);
-    } catch(cameraError) {
-      startupIssues.push('Camera unavailable: '+(cameraError.message||'permission or device issue'));
+    if(sourceMode==='camera'||sourceMode==='both'){
+      try {
+        const camera=await room.localParticipant.setCameraEnabled(true);
+        liveCameraEnabled=!!camera;
+        const cameraPublication=room.localParticipant.getTrackPublication(LivekitClient.Track.Source.Camera);
+        if(cameraPublication?.track)attachLiveTrack(cameraPublication.track,stage,true);
+      } catch(cameraError) {
+        startupIssues.push('Camera unavailable: '+(cameraError.message||'permission or device issue'));
+      }
     }
     try {
       const microphone=await room.localParticipant.setMicrophoneEnabled(true);
@@ -1184,10 +1214,25 @@ async function startLiveBroadcast(){
     } catch(micError) {
       startupIssues.push('Microphone unavailable: '+(micError.message||'permission or device issue'));
     }
-    document.getElementById('liveBroadcastControls').style.display='flex';
+    if(screenCaptureStream){
+      const screenTrack=screenCaptureStream.getVideoTracks()[0];
+      const screenPublication=await room.localParticipant.publishTrack(screenTrack,{source:LivekitClient.Track.Source.ScreenShare,name:'screen-share'});
+      activeScreenCaptureStream=screenCaptureStream;
+      liveScreenShareEnabled=true;
+      showLocalBroadcastVideo(LivekitClient.Track.Source.ScreenShare);
+      screenPublication.track?.on(LivekitClient.TrackEvent.Ended,()=>{
+        liveScreenShareEnabled=false;
+        if(activeScreenCaptureStream){activeScreenCaptureStream.getTracks().forEach(track=>track.stop());activeScreenCaptureStream=null;}
+        updateLiveControlLabels();
+        if(activeLiveRoom&&liveCameraEnabled)showLocalBroadcastVideo(LivekitClient.Track.Source.Camera);
+        document.getElementById('liveControlsHint').textContent='Screen sharing stopped. Other live controls remain available.';
+      });
+    }
+    document.getElementById('liveBroadcastControls').style.display='grid';
     document.getElementById('liveControlsHint').textContent=startupIssues.length
-      ?startupIssues.join(' · ')+'. Use the controls to retry permissions; screen sharing can still be attempted.'
-      :'Camera and microphone are ready. Use Share game screen to capture a supported screen or browser tab.';
+      ?startupIssues.join(' · ')+'. Use the controls to retry permissions.'
+      :(sourceMode==='screen'?'Screen and microphone are live. You can turn the camera on at any time.'
+        :(sourceMode==='both'?'Camera, screen and microphone are live.':'Camera and microphone are live.'));
     updateLiveControlLabels();
     document.getElementById('liveHeading').textContent=title;
     document.getElementById('liveStatus').textContent='You are live. Keep this page open while broadcasting.';
@@ -1204,14 +1249,16 @@ async function startLiveBroadcast(){
   } catch(err) {
     if(window.streamHeartbeatTimer){clearInterval(window.streamHeartbeatTimer);window.streamHeartbeatTimer=null;}
     if(activeLiveRoom){try{await activeLiveRoom.disconnect();}catch{} activeLiveRoom=null;}
+    if(screenCaptureStream){screenCaptureStream.getTracks().forEach(track=>track.stop());}
+    activeScreenCaptureStream=null;
     liveMicEnabled=true;liveCameraEnabled=true;liveScreenShareEnabled=false;liveCameraFacingMode='user';
     document.getElementById('liveBroadcastControls').style.display='none';
     if(createdId) await supabaseClient.from('streams').update({is_live:false}).eq('id',createdId).eq('user_id',currentUser.id);
     activeStreamId=null;
     document.getElementById('endLiveBtn').style.display='none';
     document.getElementById('startLiveBtn').style.display='';
-    document.getElementById('liveSetup').style.display='grid';
-    document.getElementById('livePreflight').style.display='none';
+    document.getElementById('liveSetup').style.display='none';
+    document.getElementById('livePreflight').style.display='grid';
     const startError=err.code==='23505'?'You already have an active live stream. End it before starting another.':(err.message||'Could not start stream.');
     document.getElementById('liveStatus').textContent=startError;
     toast(startError);
@@ -1232,6 +1279,7 @@ document.getElementById('endLiveBtn').addEventListener('click',async()=>{
       catch(disconnectError){console.warn('LiveKit disconnect after ending stream:',disconnectError);}
       finally{activeLiveRoom=null;}
     }
+    if(activeScreenCaptureStream){activeScreenCaptureStream.getTracks().forEach(track=>track.stop());activeScreenCaptureStream=null;}
     liveMicEnabled=true;liveCameraEnabled=true;liveScreenShareEnabled=false;liveCameraFacingMode='user';
     document.getElementById('liveBroadcastControls').style.display='none';
     activeStreamId=null;
