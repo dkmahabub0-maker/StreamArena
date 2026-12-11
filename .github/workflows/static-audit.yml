@@ -91,6 +91,11 @@ jobs:
           assert.ok(tournamentPolicyMigration.includes('Admins and organizers create eligible tournaments'), 'Tournament INSERT policy must preserve admin and owner rules');
           const elevatedGrantMigration = fs.readFileSync('supabase/migrations/20261211145409_revoke_client_elevated_table_privileges.sql', 'utf8');
           assert.ok(elevatedGrantMigration.includes('REVOKE TRUNCATE, REFERENCES, TRIGGER ON ALL TABLES IN SCHEMA public FROM anon, authenticated'), 'Client roles must not retain elevated table privileges');
+          const privateRpcMigration = fs.readFileSync('supabase/migrations/20261211150033_move_privileged_rpc_implementations_to_private_schema.sql', 'utf8');
+          assert.ok(privateRpcMigration.includes('CREATE SCHEMA IF NOT EXISTS private'), 'Privileged RPC implementations must be isolated from exposed schemas');
+          assert.ok(privateRpcMigration.includes('SECURITY INVOKER'), 'Public RPC wrappers must not execute as SECURITY DEFINER');
+          assert.ok(privateRpcMigration.includes('REVOKE ALL ON SCHEMA private FROM PUBLIC, anon, authenticated'), 'Private schema must not be exposed to anonymous or public roles');
+
           const defaultGrantMigration = fs.readFileSync('supabase/migrations/20261211145504_secure_postgres_public_default_privileges.sql', 'utf8');
           assert.ok(defaultGrantMigration.includes('REVOKE ALL ON TABLES FROM anon, authenticated'), 'Future public tables created by postgres must default to no client grants');
           assert.ok(defaultGrantMigration.includes('REVOKE EXECUTE ON FUNCTIONS FROM anon, authenticated'), 'Future public functions created by postgres must default to no client execute grants');
