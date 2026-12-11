@@ -1146,7 +1146,11 @@ async function preflightBrowserMediaPermissions() {
 async function startLiveBroadcast(){
   if(!currentUser){toast('Please log in first.');return;}
   if(activeStreamId){toast('You already have an active live stream. End it before starting another.');return;}
-  if(activeLiveRoom){try{await activeLiveRoom.disconnect();}catch(disconnectError){console.warn('Previous viewer room disconnect:',disconnectError);}activeLiveRoom=null;}
+  let previousRoomDisconnect=null;
+  if(activeLiveRoom){
+    const previousRoom=activeLiveRoom;activeLiveRoom=null;
+    previousRoomDisconnect=previousRoom.disconnect().catch(disconnectError=>console.warn('Previous viewer room disconnect:',disconnectError));
+  }
   if(!window.LivekitClient){toast('LiveKit browser SDK did not load. Refresh and try again.');return;}
   const title=document.getElementById('liveTitle').value.trim();
   if(title.length<3){toast('Enter a stream title (at least 3 characters).');return;}
@@ -1167,6 +1171,7 @@ async function startLiveBroadcast(){
       });
       if(!screenCaptureStream.getVideoTracks().length)throw new Error('The browser did not provide a screen video track.');
     }
+    if(previousRoomDisconnect)await previousRoomDisconnect;
     document.getElementById('liveStatus').textContent='Preparing streaming connection…';
     const permissionIssues=[];
     const freshAfter=new Date(Date.now()-120000).toISOString();
