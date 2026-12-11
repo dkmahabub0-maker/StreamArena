@@ -68,7 +68,8 @@ jobs:
           const liveStart = html.slice(html.indexOf('async function startLiveBroadcast'), html.indexOf("document.getElementById('endLiveBtn').addEventListener"));
           assert.ok(liveStart.includes('navigator.mediaDevices.getDisplayMedia'), 'Start Live must request screen capture for screen modes');
           const captureCall = liveStart.indexOf('navigator.mediaDevices.getDisplayMedia');
-          assert.ok(!liveStart.slice(0, captureCall).includes('await '), 'No await may occur before getDisplayMedia or browser user activation can be lost');
+          const beforeCapture = liveStart.slice(0, captureCall).replace(/\\/\\/[^\\n]*/g, '');
+          assert.ok(!/\\bawait\\s/.test(beforeCapture), 'No await may occur before getDisplayMedia or browser user activation can be lost');
           assert.ok(liveStart.indexOf('navigator.mediaDevices.getDisplayMedia') < liveStart.indexOf("supabaseClient.from('streams')"),
             'Screen capture must be requested before database awaits to preserve browser user activation');
           assert.ok(liveStart.includes('localParticipant.publishTrack(screenTrack'), 'Selected screen track must be published to LiveKit');
