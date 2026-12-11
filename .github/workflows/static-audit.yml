@@ -61,5 +61,32 @@ jobs:
             .filter((tag) => !/\brel=["'][^"']*(noopener|noreferrer)/i.test(tag));
           assert.equal(unsafeBlankLinks.length, 0, 'target=_blank links must include noopener or noreferrer');
 
-          console.log('Validated ' + scripts.length + ' inline script(s), family.js, ' + ids.length + ' unique IDs, and safe target=_blank links.');
+          // Live broadcast source selection and browser user-activation checks.
+          for (const mode of ['camera', 'screen', 'both']) {
+            assert.ok(html.includes('value="' + mode + '"'), 'Missing live source mode: ' + mode);
+          }
+          const liveStart = html.slice(html.indexOf('async function startLiveBroadcast'), html.indexOf("document.getElementById('endLiveBtn').addEventListener"));
+          assert.ok(liveStart.includes('navigator.mediaDevices.getDisplayMedia'), 'Start Live must request screen capture for screen modes');
+          const captureAwait = liveStart.indexOf('await navigator.mediaDevices.getDisplayMedia');
+          assert.ok(captureAwait >= 0, 'Screen capture must be awaited directly from the Start Live click');
+          assert.ok(!liveStart.slice(0, captureAwait).includes('await '), 'No earlier await may occur before getDisplayMedia or browser user activation can be lost');
+          assert.ok(captureAwait < liveStart.indexOf("supabaseClient.from('streams')"),
+            'Screen capture must be requested before database awaits to preserve browser user activation');
+          assert.ok(liveStart.includes('localParticipant.publishTrack(screenTrack'), 'Selected screen track must be published to LiveKit');
+          assert.ok(liveStart.includes("sourceMode==='camera'||sourceMode==='both'"), 'Camera must only start when selected');
+          assert.ok(html.includes("addEventListener('click',startLiveBroadcast)"), 'Start Live button must invoke the broadcast flow');
+
+          const livekitFunction = fs.readFileSync('supabase/functions/livekit-token/index.ts', 'utf8');
+          assert.ok(livekitFunction.includes('return !origin || exactOrigins.has(origin)'), 'LiveKit token CORS must use an explicit origin allowlist');
+          assert.ok(!livekitFunction.includes('previewOrigin'), 'LiveKit token CORS must not trust arbitrary Vercel preview origins');
+          assert.ok(livekitFunction.includes('if (!userResponse.ok)'), 'LiveKit token endpoint must validate the bearer session');
+
+          const streamColumnMigration = fs.readFileSync('supabase/migrations/20261211150000_restrict_stream_select_columns.sql', 'utf8');
+          assert.ok(streamColumnMigration.includes('REVOKE SELECT ON TABLE public.streams FROM anon, authenticated'), 'Public stream reads must use a column allowlist');
+          const grantedStreamColumns = (streamColumnMigration.split('GRANT SELECT (')[1] || '').split(')')[0];
+          assert.ok(!grantedStreamColumns.includes('stream_url'), 'Legacy stream_url must remain inaccessible to client roles');
+          const publicConfig = fs.readFileSync('supabase-config.js', 'utf8');
+          assert.ok(!/service_role|SERVICE_ROLE|LIVEKIT_API_SECRET/.test(publicConfig), 'Privileged service secrets must never be shipped to the browser');
+
+          console.log('Validated ' + scripts.length + ' inline script(s), family.js, ' + ids.length + ' unique IDs, safe target=_blank links, and live source-selection flow.');
           NODE
