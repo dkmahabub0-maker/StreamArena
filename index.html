@@ -726,11 +726,11 @@ async function toggleLiveScreenShare() {
         throw new Error('This browser does not expose web screen capture. Use HTTPS and a browser/device that supports getDisplayMedia. iPhone/iPad Safari may require a native iOS app with a ReplayKit Broadcast Extension to share other apps.');
       }
       hint.textContent='Choose a screen, window or browser tab in the browser dialog. Enable tab/system audio there if the browser offers it.';
+      const isMobileScreenCapture=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
       const publication=await activeLiveRoom.localParticipant.setScreenShareEnabled(true,{
-        audio:true,
-        systemAudio:'include',
-        selfBrowserSurface:'exclude',
-        surfaceSwitching:'include',
+        // Mobile browsers generally do not expose system/tab audio capture; request video only.
+        audio:!isMobileScreenCapture,
+        ...(isMobileScreenCapture?{}:{systemAudio:'include',selfBrowserSurface:'exclude',surfaceSwitching:'include'}),
         contentHint:'motion'
       });
       const screenPublication=publication||activeLiveRoom.localParticipant.getTrackPublication(LivekitClient.Track.Source.ScreenShare);
@@ -757,9 +757,13 @@ async function toggleLiveScreenShare() {
     }
   } catch(err) {
     const ios=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+    const android=/Android/i.test(navigator.userAgent);
     const reason=err.name==='NotAllowedError'
-      ?'Screen sharing was cancelled or blocked. Allow screen capture in the browser and try again.'
-      :(ios?'This iPhone/iPad browser cannot complete web screen capture. Sharing other apps requires a native iOS app with a ReplayKit Broadcast Extension. Camera and microphone streaming remain available.':(err.message||'Could not start screen sharing.'));
+      ?'Screen sharing was cancelled or blocked. Choose Share screen and approve the browser prompt.'
+      :(ios?'This iPhone/iPad browser cannot share other apps through this website. That requires a native iOS app with a ReplayKit Broadcast Extension. Camera and microphone streaming remain available.'
+      :(android&&(!navigator.mediaDevices?.getDisplayMedia||err.name==='NotSupportedError')
+        ?'This browser does not support screen capture here. Open StreamArena directly in the latest Google Chrome (not an in-app browser), then try Share again. If Chrome still does not offer screen capture, this device/browser does not expose the required API.'
+        :(err.message||'Could not start screen sharing.')));
     hint.textContent=reason;
     toast(reason);
   } finally {button.disabled=false;updateLiveControlLabels();}
