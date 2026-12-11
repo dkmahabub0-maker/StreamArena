@@ -7,7 +7,7 @@ on:
       - ".github/workflows/validate-community.yml"
   push:
     branches:
-      - "fix/community-mobile-navigation"
+      - "main"
     paths:
       - "index.html"
       - ".github/workflows/validate-community.yml"
