@@ -81,7 +81,7 @@ jobs:
           assert.ok(!livekitFunction.includes('previewOrigin'), 'LiveKit token CORS must not trust arbitrary Vercel preview origins');
           assert.ok(livekitFunction.includes('if (!userResponse.ok)'), 'LiveKit token endpoint must validate the bearer session');
 
-          const streamColumnMigration = fs.readFileSync('supabase/migrations/20261211150000_restrict_stream_select_columns.sql', 'utf8');
+          const streamColumnMigration = fs.readFileSync('supabase/migrations/20261211144518_restrict_stream_select_columns.sql', 'utf8');
           assert.ok(streamColumnMigration.includes('REVOKE SELECT ON TABLE public.streams FROM anon, authenticated'), 'Public stream reads must use a column allowlist');
           const grantedStreamColumns = (streamColumnMigration.split('GRANT SELECT (')[1] || '').split(')')[0];
           assert.ok(!grantedStreamColumns.includes('stream_url'), 'Legacy stream_url must remain inaccessible to client roles');
@@ -91,7 +91,7 @@ jobs:
           assert.ok(tournamentPolicyMigration.includes('Admins and organizers create eligible tournaments'), 'Tournament INSERT policy must preserve admin and owner rules');
           const elevatedGrantMigration = fs.readFileSync('supabase/migrations/20261211145512_revoke_client_elevated_table_privileges.sql', 'utf8');
           assert.ok(elevatedGrantMigration.includes('REVOKE TRUNCATE, REFERENCES, TRIGGER ON ALL TABLES IN SCHEMA public FROM anon, authenticated'), 'Client roles must not retain elevated table privileges');
-          const defaultGrantMigration = fs.readFileSync('supabase/migrations/20261211150000_secure_postgres_public_default_privileges.sql', 'utf8');
+          const defaultGrantMigration = fs.readFileSync('supabase/migrations/20261211145504_secure_postgres_public_default_privileges.sql', 'utf8');
           assert.ok(defaultGrantMigration.includes('REVOKE ALL ON TABLES FROM anon, authenticated'), 'Future public tables created by postgres must default to no client grants');
           assert.ok(defaultGrantMigration.includes('REVOKE EXECUTE ON FUNCTIONS FROM anon, authenticated'), 'Future public functions created by postgres must default to no client execute grants');
 
