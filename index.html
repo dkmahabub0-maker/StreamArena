@@ -1159,7 +1159,7 @@ async function startLiveBroadcast(){
   let screenCaptureStream=null;
   let createdId=null;
   try {
-    // Request display capture immediately from this click gesture, before any network awaits.
+    // Request display capture immediately from this click gesture, before network calls.
     if(sourceMode==='screen'||sourceMode==='both'){
       if(!window.isSecureContext||!navigator.mediaDevices?.getDisplayMedia)throw new Error('Screen sharing is not available in this browser or device. Use a supported browser over HTTPS.');
       document.getElementById('liveStatus').textContent='Choose the screen, app or browser tab to share…';
