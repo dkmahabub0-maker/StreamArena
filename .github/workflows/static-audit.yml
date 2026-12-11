@@ -89,7 +89,7 @@ jobs:
           assert.ok(tournamentPolicyMigration.includes('Admins and organizers view demo hosting payments'), 'Demo payment SELECT policies must be consolidated');
           assert.ok(tournamentPolicyMigration.includes('Admins and users view tournament registrations'), 'Registration SELECT policies must be consolidated');
           assert.ok(tournamentPolicyMigration.includes('Admins and organizers create eligible tournaments'), 'Tournament INSERT policy must preserve admin and owner rules');
-          const elevatedGrantMigration = fs.readFileSync('supabase/migrations/20261211145512_revoke_client_elevated_table_privileges.sql', 'utf8');
+          const elevatedGrantMigration = fs.readFileSync('supabase/migrations/20261211145409_revoke_client_elevated_table_privileges.sql', 'utf8');
           assert.ok(elevatedGrantMigration.includes('REVOKE TRUNCATE, REFERENCES, TRIGGER ON ALL TABLES IN SCHEMA public FROM anon, authenticated'), 'Client roles must not retain elevated table privileges');
           const defaultGrantMigration = fs.readFileSync('supabase/migrations/20261211145504_secure_postgres_public_default_privileges.sql', 'utf8');
           assert.ok(defaultGrantMigration.includes('REVOKE ALL ON TABLES FROM anon, authenticated'), 'Future public tables created by postgres must default to no client grants');
