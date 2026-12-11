@@ -75,5 +75,10 @@ jobs:
           assert.ok(liveStart.includes("sourceMode==='camera'||sourceMode==='both'"), 'Camera must only start when selected');
           assert.ok(html.includes("addEventListener('click',startLiveBroadcast)"), 'Start Live button must invoke the broadcast flow');
 
+          const livekitFunction = fs.readFileSync('supabase/functions/livekit-token/index.ts', 'utf8');
+          assert.ok(livekitFunction.includes('return !origin || exactOrigins.has(origin)'), 'LiveKit token CORS must use an explicit origin allowlist');
+          assert.ok(!livekitFunction.includes('previewOrigin'), 'LiveKit token CORS must not trust arbitrary Vercel preview origins');
+          assert.ok(livekitFunction.includes('if (!userResponse.ok)'), 'LiveKit token endpoint must validate the bearer session');
+
           console.log('Validated ' + scripts.length + ' inline script(s), family.js, ' + ids.length + ' unique IDs, safe target=_blank links, and live source-selection flow.');
           NODE
