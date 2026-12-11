@@ -3,13 +3,15 @@ import { AccessToken, RoomServiceClient } from "npm:livekit-server-sdk@2.19.2";
 const productionOrigin = "https://streamarena-nu.vercel.app";
 const exactOrigins = new Set([
   productionOrigin,
+  "https://streamarena-stream-arena.vercel.app",
+  "https://streamarena-git-main-stream-arena.vercel.app",
   "http://localhost:3000",
   "http://127.0.0.1:5500",
 ]);
-const previewOrigin = /^https:\/\/streamarena(?:-[a-z0-9-]+)?\.vercel\.app$/i;
 
 function isAllowedOrigin(origin: string | null): boolean {
-  return !origin || exactOrigins.has(origin) || previewOrigin.test(origin);
+  // Do not trust arbitrary Vercel preview deployments with authenticated users' sessions.
+  return !origin || exactOrigins.has(origin);
 }
 
 function corsHeaders(origin: string | null) {
