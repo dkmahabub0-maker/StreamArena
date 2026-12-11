@@ -80,5 +80,11 @@ jobs:
           assert.ok(!livekitFunction.includes('previewOrigin'), 'LiveKit token CORS must not trust arbitrary Vercel preview origins');
           assert.ok(livekitFunction.includes('if (!userResponse.ok)'), 'LiveKit token endpoint must validate the bearer session');
 
+          const streamColumnMigration = fs.readFileSync('supabase/migrations/20261211150000_restrict_stream_select_columns.sql', 'utf8');
+          assert.ok(streamColumnMigration.includes('REVOKE SELECT ON TABLE public.streams FROM anon, authenticated'), 'Public stream reads must use a column allowlist');
+          assert.ok(!streamColumnMigration.includes('stream_url'), 'Legacy stream_url must remain inaccessible to client roles');
+          const publicConfig = fs.readFileSync('supabase-config.js', 'utf8');
+          assert.ok(!/service_role|SERVICE_ROLE|LIVEKIT_API_SECRET/.test(publicConfig), 'Privileged service secrets must never be shipped to the browser');
+
           console.log('Validated ' + scripts.length + ' inline script(s), family.js, ' + ids.length + ' unique IDs, safe target=_blank links, and live source-selection flow.');
           NODE
